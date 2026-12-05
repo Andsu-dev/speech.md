@@ -83,6 +83,10 @@ final class AppSettings {
         didSet { defaults.set(hapticFeedback, forKey: Keys.hapticFeedback) }
     }
 
+    var meetingDetection: MeetingDetectionMode {
+        didSet { defaults.set(meetingDetection.rawValue, forKey: Keys.meetingDetection) }
+    }
+
     private let defaults = UserDefaults.standard
 
     init() {
@@ -110,6 +114,8 @@ final class AppSettings {
         softenLanguage = defaults.object(forKey: Keys.softenLanguage) as? Bool ?? false
         soundFeedback = defaults.object(forKey: Keys.soundFeedback) as? Bool ?? true
         hapticFeedback = defaults.object(forKey: Keys.hapticFeedback) as? Bool ?? true
+        meetingDetection = defaults.string(forKey: Keys.meetingDetection)
+            .flatMap(MeetingDetectionMode.init(rawValue:)) ?? .notify
         Language.isEnglish = Language.matches(localeIdentifier: localeIdentifier)
         appearance.apply()
     }
@@ -140,5 +146,6 @@ final class AppSettings {
         static let softenLanguage = "softenLanguage"
         static let soundFeedback = "soundFeedback"
         static let hapticFeedback = "hapticFeedback"
+        static let meetingDetection = "meetingDetection"
     }
 }

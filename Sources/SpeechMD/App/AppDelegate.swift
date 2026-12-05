@@ -37,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func findAndConfigureMainWindow() {
-        if let window = NSApp.windows.first(where: { !($0 is NSPanel) }) {
+        if let window = NSApp.windows.first(where: { !($0 is NSPanel) && $0.canBecomeMain }) {
             self.mainWindow = window
             window.delegate = self
             window.isReleasedWhenClosed = false
@@ -91,6 +91,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func updateActivationPolicy() {
+        if mainWindow == nil {
+            findAndConfigureMainWindow()
+        }
         let alwaysHide = UserDefaults.standard.bool(forKey: "alwaysHideFromDock")
         let hideWhenClosed = UserDefaults.standard.object(forKey: "hideFromDockWhenClosed") as? Bool ?? true
 

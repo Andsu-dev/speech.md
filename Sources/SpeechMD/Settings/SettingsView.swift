@@ -174,6 +174,18 @@ struct SettingsView: View {
                     Divider().overlay(Theme.border)
 
                     SettingsRow(
+                        title: t("Detectar reuniões", "Detect meetings"),
+                        subtitle: t("Quando outro app (Zoom, Meet, Teams, Slack, FaceTime, Discord) começa a usar o microfone. Gravando sozinho, a gravação para quando a chamada termina.", "When another app (Zoom, Meet, Teams, Slack, FaceTime, Discord) starts using the microphone. When auto-recording, it stops once the call ends.")
+                    ) {
+                        SettingsPicker(
+                            selection: $settings.meetingDetection,
+                            options: MeetingDetectionMode.allCases.map { ($0, $0.label) }
+                        )
+                    }
+
+                    Divider().overlay(Theme.border)
+
+                    SettingsRow(
                         title: t("Mostrar ilha no topo da tela", "Show the island at the top of the screen"),
                         subtitle: t("Indicador junto ao notch enquanto a reunião grava.", "Indicator next to the notch while recording.")
                     ) {

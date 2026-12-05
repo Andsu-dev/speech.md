@@ -152,15 +152,27 @@ private struct SnippetRow: View {
                 .padding(.vertical, 5)
                 .background(Theme.muted, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
 
-            Image(systemName: "arrow.right")
-                .font(.system(size: 10))
-                .foregroundStyle(Theme.textTertiary)
+            if snippet.trigger != snippet.expansion {
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.textTertiary)
 
-            Text(snippet.expansion)
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.textSecondary)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(snippet.expansion)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+            }
+
+            if snippet.isLearned {
+                Text(t("aprendida", "learned"))
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.textTertiary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(Theme.muted, in: Capsule())
+            }
+
+            Spacer(minLength: 0)
 
             HStack(spacing: 2) {
                 Button(action: onEdit) {

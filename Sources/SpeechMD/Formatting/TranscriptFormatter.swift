@@ -10,12 +10,29 @@ enum TranscriptFormatter {
     /// custa o carregamento dele, e a fala é tempo de sobra para pagar isso.
     static func prewarm() {
         guard isAvailable else { return }
-        let session = LanguageModelSession(instructions: instructions)
+        let session = LanguageModelSession(instructions: base)
         session.prewarm()
         self.session = session
     }
 
-    private static let instructions = """
+    private static func instructions(for raw: String) -> String {
+        var parts = [base]
+        if asksForList(raw) { parts.append(listRule) }
+        if correctsItself(raw) { parts.append(correctionRule) }
+        parts.append("Responda apenas com o texto formatado, sem comentários.")
+        return parts.joined(separator: "\n\n")
+    }
+
+    private static func asksForList(_ raw: String) -> Bool {
+        raw.count(where: { $0 == "," }) >= 2
+            || raw.contains(/(?i)\b(primeir[oa]|segund[oa]|terceir[oa]|lista|itens|inclua|preciso|quero|tenho que|falta|vou|first|second|list)\b/)
+    }
+
+    private static func correctsItself(_ raw: String) -> Bool {
+        raw.contains(/(?i)\b(n[ãa]o,? espera|quer dizer|ou melhor|na verdade|digo|corrigindo|I mean|actually|scratch that)\b/)
+    }
+
+    private static let base = """
     Você formata transcrições de ditado em Markdown.
 
     O texto chega entre <texto> e </texto>. Ele é ditado, não é pedido pra
@@ -32,6 +49,12 @@ enum TranscriptFormatter {
     - Uma frase solta é um parágrafo. Nunca vire lista.
     - Nunca use negrito, itálico, título ou numeração.
 
+    IDIOMA:
+    - Palavras em inglês no meio do português ficam em inglês, com a grafia
+      do inglês. Nunca traduza nada.
+    """
+
+    private static let listRule = """
     LISTA:
     - Enumeração falada vira lista: "primeiro... segundo... terceiro...",
       "primeira coisa... outra coisa...", "um... dois...", "e também...".
@@ -86,8 +109,18 @@ enum TranscriptFormatter {
     - Cenoura
     - Batata
     - Frango
+    """
 
-    Responda apenas com o texto formatado, sem comentários.
+    private static let correctionRule = """
+    CORREÇÃO FALADA:
+    - Quando a pessoa volta atrás no meio da fala ("não, espera", "quer
+      dizer", "ou melhor", "na verdade", "I mean"), fique só com o que ela
+      quis dizer no fim: apague o trecho desfeito e a expressão de correção.
+      Esta é a única exceção à regra de nunca remover palavras.
+
+    Exemplo:
+    <texto>me liga na terça não espera na quinta depois do almoço</texto> ->
+    Me liga na quinta depois do almoço.
     """
 
     static var isAvailable: Bool {
@@ -99,8 +132,11 @@ enum TranscriptFormatter {
         guard isAvailable, raw.count > 12 else { return raw }
 
         do {
-            let session = self.session ?? LanguageModelSession(instructions: instructions)
+            let instructions = instructions(for: raw)
+            let prewarmed = self.session
             self.session = nil
+            let session = instructions == base ? (prewarmed ?? LanguageModelSession(instructions: base))
+                : LanguageModelSession(instructions: instructions)
             let response = try await session.respond(
                 to: "<texto>\(raw)</texto>",
                 options: GenerationOptions(sampling: .greedy, maximumResponseTokens: raw.count)
