@@ -1,69 +1,71 @@
-<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg" />
+  <img src=".github/assets/banner-light.svg" alt="speech.md: speak, it types" width="100%" />
+</picture>
 
-<img src="docs/icon.png" alt="speech.md" width="180">
-
-<p>
-  <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT">
-  <img src="https://img.shields.io/badge/platform-macOS%2026%2B-lightgrey?logo=apple" alt="macOS 26+">
-  <img src="https://img.shields.io/badge/on--device-100%25-success" alt="100% on-device">
-  <a href="https://appconty.com"><img src="https://img.shields.io/badge/Visit-appconty.com-2984F6" alt="Visit appconty.com"></a>
+<p align="center">
+  <img alt="MIT" src="https://img.shields.io/badge/license-MIT-f0a050?style=flat-square" />
+  <img alt="macOS 26+" src="https://img.shields.io/badge/macOS-26%2B-0c0d0f?style=flat-square&logo=apple&logoColor=white" />
+  <img alt="on-device" src="https://img.shields.io/badge/on--device-100%25-3fb950?style=flat-square" />
+  <img alt="Swift" src="https://img.shields.io/badge/swift-6-F05138?style=flat-square&logo=swift&logoColor=white" />
 </p>
 
-<p>
-  <a href="https://x.com/andersonbrdev"><img src="https://img.shields.io/badge/FOLLOW%20ON%20X-000000?logo=x&logoColor=white" alt="Follow on X"></a>
-  <a href="https://appconty.com"><img src="https://img.shields.io/badge/POWERED%20BY%20CONTY-2984F6?logoColor=white" alt="Powered by Conty"></a>
+<p align="center">
+  Hold a key, speak, release. The text lands wherever your cursor is.<br />
+  No server, no account, no audio leaving your Mac. Transcribes at <b>75× real time</b>.
 </p>
 
-</div>
+<p align="center">
+  <a href="#-install"><b>Install</b></a> ·
+  <a href="https://github.com/Andsu-dev/speech.md/releases/latest"><b>Latest release</b></a> ·
+  <a href="https://x.com/andersonbrdev"><b>Follow the build</b></a> ·
+  <a href="https://github.com/sponsors/Andsu-dev"><b>☕ Sponsor</b></a>
+</p>
 
----
+<br />
 
-# 🎙️ speech.md
+## ✨ Why
 
-**Voice transcription for macOS that runs entirely on your device.** No server, no
-account, no audio leaving your Mac. Transcribes at **75x real time**, and foreign
-terms come out spelled right at **zero latency cost**.
+Most dictation apps send your voice to a server and make you wait for it to come back.
 
-Built on `SpeechAnalyzer` and `SpeechTranscriber` (Apple Speech), with
-`ScreenCaptureKit` to capture what the other people in a call are saying, and
-Foundation Models for the optional refinement passes.
+speech.md runs on Apple's own on-device speech stack (`SpeechAnalyzer`, `SpeechTranscriber`), with `ScreenCaptureKit` for the other side of a call and Foundation Models for the optional cleanup passes. Everything stays on your Mac, and it is fast enough that the text is there before you look for it.
 
-*Pst. Free, and it stays free :)*
+## 🎬 Features
 
-<a href="https://github.com/Andsu-dev/speech.md"><img src="https://img.shields.io/github/stars/Andsu-dev/speech.md?style=social" alt="Star"></a>
+<table>
+<tr>
+<td width="50%">
+<h3>🎙️ Dictate anywhere</h3>
+<p>One key, in any app. Hold it, speak, release, and the text is pasted at your cursor. Two quick taps keep it recording until the next tap. Recording starts on the press, so the first word is never lost.</p>
+</td>
+<td width="50%">
+<h3>👥 Meetings</h3>
+<p>Records your microphone and the system audio on two separate channels, each with its own analyzer. Both transcripts stream in live, side by side.</p>
+</td>
+</tr>
+<tr>
+<td>
+<h3>📁 Files</h3>
+<p>Drop in an audio file and get a transcript, plus how many times faster than real time it ran.</p>
+</td>
+<td>
+<h3>📖 Dictionary</h3>
+<p>Voice shortcuts: say "my email" and your full address comes out.</p>
+</td>
+</tr>
+<tr>
+<td>
+<h3>🔤 Foreign terms, spelled right</h3>
+<p>The recognizer gets a vocabulary hint before it listens: the technical English people mix into Portuguese, plus your dictionary. "function" comes out right at no latency cost. An optional on-device pass fixes words it still missed.</p>
+</td>
+<td>
+<h3>📝 Markdown</h3>
+<p>Optional. An on-device model turns spoken lists into bullets and fixes punctuation before pasting.</p>
+</td>
+</tr>
+</table>
 
-## What it does
-
-**Dictate** — one key, in any app. Hold it, speak, release, and the text is
-pasted wherever your cursor is. Two quick taps keep it recording until the next
-tap. Recording starts on the press either way, so nothing of the first word is
-lost while the gesture is still being decided.
-
-**Meetings** — records a meeting on two separate channels, your microphone and
-the system audio, each with its own analyzer. Both transcripts stream in live,
-side by side.
-
-**Files** — drop in an audio file and get a transcript, along with how many
-times faster than real time it ran.
-
-**Microphone** — pick which input device dictation and your meeting track
-listen to, or leave it on the system default.
-
-**Dictionary** — voice shortcuts: say "my email" and your full address comes
-out.
-
-**Foreign terms** — the recognizer gets a vocabulary hint before it listens
-(`AnalysisContext.contextualStrings`): the technical English people mix into
-Portuguese, plus whatever is in your dictionary. "function" comes out spelled
-right during transcription, at no latency cost. An optional second pass sends
-still-unknown words through the on-device model, one word at a time; it is off
-by default because it adds about a second before pasting.
-
-**Markdown** — optional. An on-device model (Foundation Models) reformats the
-dictation before pasting, turning spoken lists into bullets and fixing
-punctuation.
-
-## Performance
+## ⚡ Performance
 
 Measured on an Apple M5, macOS 26.6, `pt-BR` locale. Transcription in
 low-latency mode, 27.7s of audio generated with `say`, three runs; model passes
@@ -94,7 +96,7 @@ The real-time figure measures file throughput, not the live experience. The
 targets for sustained use — first partial under 300 ms, sustained lag under
 600 ms — have not been measured over a long real session yet.
 
-## Install
+## 📦 Install
 
 ```sh
 brew install Andsu-dev/tap/speech-md
@@ -110,7 +112,19 @@ choose Open, or run `xattr -d com.apple.quarantine /Applications/speech.md.app`.
 
 Runs on Apple Silicon, macOS 26 or later.
 
-## Development
+## 🔐 Permissions
+
+| Permission | Why |
+| --- | --- |
+| Microphone | Transcribe your voice |
+| Screen Recording | Capture audio from the other participants |
+| Accessibility | Paste dictated text into the focused app |
+
+Screen Recording is only needed for the "Others" channel. Turn off "Áudio dos
+outros participantes" in Settings and meetings run on the microphone alone,
+without that permission.
+
+## 🛠️ Development
 
 Xcode 26 or later.
 
@@ -125,19 +139,7 @@ Xcode 26 or later.
 local — [docs/signing.md](docs/signing.md) explains why that matters for the
 privacy permissions.
 
-## Permissions
-
-| Permission | Why |
-| --- | --- |
-| Microphone | Transcribe your voice |
-| Screen Recording | Capture audio from the other participants |
-| Accessibility | Paste dictated text into the focused app |
-
-Screen Recording is only needed for the "Others" channel. Turn off "Áudio dos
-outros participantes" in Settings and meetings run on the microphone alone,
-without that permission.
-
-## Architecture
+### Architecture
 
 ```
 Sources/SpeechMD/
@@ -156,20 +158,19 @@ Sources/SpeechMD/
 Partial transcription never waits on formatting, summarization or persistence.
 Those consumers receive events and can drop work when they fall behind.
 
-## Status
+## 🚧 Status
 
 Personal project, work in progress. Meetings and dictations live in memory —
 closing the app discards them. Persistence is next.
 
 The interface is in Brazilian Portuguese.
 
-## Powered by Conty
+## ☕ Sponsor
 
-<a href="https://appconty.com"><img src="https://img.shields.io/badge/appconty.com-2984F6?logoColor=white" alt="Conty"></a>
+speech.md is free, MIT licensed and built by one person. If it saves you time, sponsoring it on GitHub keeps it alive: [github.com/sponsors/Andsu-dev](https://github.com/sponsors/Andsu-dev).
 
-Save time, build faster, and find the right people to promote what you built.
-Build. Ship. Promote. All with [Conty](https://appconty.com).
+<br />
 
-## License
-
-MIT — see [LICENSE](LICENSE).
+<p align="center">
+  MIT · made by <a href="https://x.com/andersonbrdev"><b>@andersonbrdev</b></a>. Follow the build on X.
+</p>
