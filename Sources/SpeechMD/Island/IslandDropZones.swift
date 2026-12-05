@@ -1,24 +1,13 @@
 import SwiftUI
 
-/// Os lugares onde a ilha pode parar. Não existe posição livre: soltar em
-/// qualquer ponto deixava ela no meio do caminho, atravessando conteúdo.
 enum IslandPlacement: String, CaseIterable, Sendable {
     case notch
     case left
     case right
     case bottom
-
-    /// Só no notch ela encosta na borda de cima e mantém o formato colado.
-    var isDetached: Bool { self != .notch }
-
-    /// Na lateral a ilha fica em pé — deitada ela comeria meia tela.
-    var isVertical: Bool { self == .left || self == .right }
 }
 
-/// Overlay que aparece enquanto a ilha está sendo arrastada: desenha as vagas
-/// e acende a que vai receber. Sem isso o arrasto é adivinhação.
 struct IslandDropZonesView: View {
-    /// Retângulos já em coordenada da tela, com origem no topo à esquerda.
     let zones: [IslandPlacement: CGRect]
     let active: IslandPlacement?
 

@@ -1,3 +1,4 @@
+import ApplicationServices
 import SwiftUI
 
 struct DictationView: View {
@@ -5,84 +6,77 @@ struct DictationView: View {
     let hotkey: HotkeyBinding
     let onToggle: () -> Void
 
-    @State private var needsPermission = !TextInserter.isTrusted
+    @State private var needsPermission = !AXIsProcessTrusted()
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                if needsPermission {
-                    permissionCard
+        Page {
+            if needsPermission { permissionCard }
+
+            PageHeader(
+                title: session.isRunning ? t("Ouvindo…", "Listening…") : t("Escrever falando", "Write by speaking"),
+                subtitle: t(
+                    "Segure \(hotkey.displayString) e fale: ao soltar, o texto é colado no app em foco. Dois toques rápidos travam a gravação até o toque seguinte.",
+                    "Hold \(hotkey.displayString) and speak: on release the text is pasted into the focused app. Two quick taps keep it recording until the next tap."
+                )
+            ) {
+                HotkeyLabel(binding: hotkey)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.textSecondary)
+                    .padding(.horizontal, 10)
+                    .frame(height: 32)
+                    .background(Theme.muted, in: Capsule())
+                Button(action: onToggle) {
+                    PillLabel(
+                        title: session.isRunning ? t("Parar", "Stop") : t("Falar", "Speak"),
+                        systemImage: session.isRunning ? "stop.fill" : "mic.fill"
+                    )
                 }
+                .buttonStyle(session.isRunning ? PillButtonStyle.live : PillButtonStyle())
+                .pointerStyle(.link)
+            }
 
-                header
+            if session.isRunning { liveCard }
 
-                if session.isRunning {
-                    liveCard
-                }
-
-                if session.history.isEmpty {
-                    emptyState
-                } else {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Text(t("HISTÓRICO", "HISTORY"))
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(Theme.textTertiary)
-                                .tracking(0.6)
-                            Spacer()
-                            Button(t("Limpar tudo", "Clear all")) { session.clearHistory() }
-                                .controlSize(.small)
-                                .pointerStyle(.link)
-                        }
-
-                        VStack(spacing: 0) {
-                            ForEach(Array(session.history.enumerated()), id: \.element.id) { index, item in
-                                if index > 0 {
-                                    Divider().overlay(Theme.border)
-                                }
-                                DictationRow(
-                                    dictation: item,
-                                    onDelete: { session.delete(item) }
-                                )
+            if session.history.isEmpty {
+                EmptyState(
+                    systemImage: "text.cursor",
+                    title: t("Nada transcrito ainda", "Nothing transcribed yet"),
+                    subtitle: t("Clique em Falar ou use \(hotkey.displayString) de qualquer app.", "Click Speak or press \(hotkey.displayString) from any app.")
+                )
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        SectionLabel(title: t("Histórico", "History"))
+                        Spacer()
+                        Button(t("Limpar tudo", "Clear all")) { session.history.removeAll() }
+                            .controlSize(.small)
+                            .pointerStyle(.link)
+                    }
+                    DividedCard {
+                        ForEach(session.history) { item in
+                            HoverRow {
+                                Text(item.createdAt, format: .dateTime.hour().minute())
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(Theme.textSecondary)
+                                    .monospacedDigit()
+                                    .frame(width: 52, alignment: .leading)
+                                Text(item.text)
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(Theme.textPrimary)
+                                    .textSelection(.enabled)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            } actions: {
+                                RowButton(systemImage: "doc.on.doc") { copyToPasteboard(item.text) }
+                                RowButton(systemImage: "trash") { session.history.removeAll { $0.id == item.id } }
                             }
                         }
-                        .cardSurface()
                     }
                 }
             }
-            .padding(.horizontal, 36)
-            .padding(.vertical, 30)
         }
-        .onAppear { needsPermission = !TextInserter.isTrusted }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            needsPermission = !TextInserter.isTrusted
+            needsPermission = !AXIsProcessTrusted()
         }
-    }
-
-    private var header: some View {
-        PageHeader(title: headerTitle, subtitle: instructions) {
-            HotkeyLabel(binding: hotkey)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.textSecondary)
-                .padding(.horizontal, 10)
-                .frame(height: 32)
-                .background(Theme.muted, in: Capsule())
-
-            Button(action: onToggle) {
-                HStack(spacing: 7) {
-                    Image(systemName: session.isRunning ? "stop.fill" : "mic.fill")
-                        .font(.system(size: 12, weight: .semibold))
-                    Text(session.isRunning ? t("Parar", "Stop") : t("Falar", "Speak"))
-                }
-            }
-            .buttonStyle(session.isRunning ? PillButtonStyle(fill: Theme.live, foreground: .white) : PillButtonStyle())
-            .pointerStyle(.link)
-        }
-    }
-
-    private var headerTitle: String {
-        guard session.isRunning else { return t("Escrever falando", "Write by speaking") }
-        return t("Ouvindo…", "Listening…")
     }
 
     private var liveCard: some View {
@@ -104,13 +98,6 @@ struct DictationView: View {
         .cardSurface()
     }
 
-    private var instructions: String {
-        t(
-            "Segure \(hotkey.displayString) e fale: ao soltar, o texto é colado no app em foco. Dois toques rápidos travam a gravação até o toque seguinte.",
-            "Hold \(hotkey.displayString) and speak: on release the text is pasted into the focused app. Two quick taps keep it recording until the next tap."
-        )
-    }
-
     private var permissionCard: some View {
         HStack(spacing: 14) {
             Image(systemName: "lock.shield")
@@ -125,80 +112,10 @@ struct DictationView: View {
                     .foregroundStyle(Theme.textSecondary)
             }
             Spacer(minLength: 12)
-            Button {
-                SystemPermission.accessibility.requestIfPossible()
-            } label: {
-                Text(t("Permitir", "Allow"))
-            }
-            .buttonStyle(PillButtonStyle())
-            .pointerStyle(.link)
+            Button(t("Permitir", "Allow")) { SystemPermission.accessibility.request() }
+                .buttonStyle(PillButtonStyle())
+                .pointerStyle(.link)
         }
-        .padding(16)
-        .background(Theme.highlight.opacity(0.1), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "text.cursor")
-                .font(.system(size: 26, weight: .light))
-                .foregroundStyle(Theme.textTertiary)
-            Text(t("Nada transcrito ainda", "Nothing transcribed yet"))
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.textPrimary)
-            Text(t("Clique em Falar ou use \(hotkey.displayString) de qualquer app.", "Click Speak or press \(hotkey.displayString) from any app."))
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.textSecondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 56)
-    }
-}
-
-private struct DictationRow: View {
-    let dictation: Dictation
-    let onDelete: () -> Void
-
-    @State private var isHovering = false
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 16) {
-            Text(dictation.createdAt, format: .dateTime.hour().minute())
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.textSecondary)
-                .monospacedDigit()
-                .frame(width: 52, alignment: .leading)
-
-            Text(dictation.text)
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.textPrimary)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            HStack(spacing: 2) {
-                Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(dictation.text, forType: .string)
-                } label: {
-                    Image(systemName: "doc.on.doc")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.textSecondary)
-                        .frame(width: 28, height: 28)
-                }
-                Button(action: onDelete) {
-                    Image(systemName: "trash")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.textSecondary)
-                        .frame(width: 28, height: 28)
-                }
-            }
-            .buttonStyle(.plain)
-            .pointerStyle(.link)
-            .opacity(isHovering ? 1 : 0)
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
-        .background(isHovering ? Theme.selection : .clear)
-        .onHover { isHovering = $0 }
-        .animation(Theme.snappy, value: isHovering)
+        .tintedCard(Theme.highlight)
     }
 }

@@ -9,16 +9,9 @@ struct FileTranscriptionView: View {
     @State private var isTargeted = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                dropZone
-
-                if !model.transcript.isEmpty {
-                    transcriptCard
-                }
-            }
-            .padding(.horizontal, 36)
-            .padding(.vertical, 30)
+        Page {
+            dropZone
+            if !model.transcript.isEmpty { transcriptCard }
         }
     }
 
@@ -27,16 +20,13 @@ struct FileTranscriptionView: View {
             Image(systemName: model.isBusy ? "waveform" : "waveform.badge.plus")
                 .font(.system(size: 28, weight: .light))
                 .foregroundStyle(isTargeted ? Theme.textPrimary : Theme.textTertiary)
-
-            Text(statusTitle)
+            Text(status.title)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
-
-            Text(statusSubtitle)
+            Text(status.subtitle)
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)
-
             if !model.isBusy {
                 Button(t("Escolher arquivo…", "Choose file…"), action: onChooseFile)
                     .buttonStyle(PillButtonStyle())
@@ -62,24 +52,20 @@ struct FileTranscriptionView: View {
     private var transcriptCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(t("TRANSCRIÇÃO", "TRANSCRIPT"))
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.textTertiary)
-                    .tracking(0.6)
+                SectionLabel(title: t("Transcrição", "Transcript"))
                 Spacer()
-                if let result = model.result {
-                    Text(String(format: "%.1f× realtime", result.realtimeFactor))
+                if let factor = model.realtimeFactor {
+                    Text(String(format: "%.1f× realtime", factor))
                         .font(.system(size: 11).monospacedDigit())
                         .foregroundStyle(Theme.textTertiary)
                 }
-                Button(t("Copiar", "Copy")) { model.copyTranscript() }
+                Button(t("Copiar", "Copy")) { copyToPasteboard(model.transcript) }
                     .controlSize(.small)
                     .pointerStyle(.link)
-                Button(t("Salvar…", "Save…")) { model.saveTranscript(suggestedName: fileName) }
+                Button(t("Salvar…", "Save…")) { model.save(suggestedName: fileName) }
                     .controlSize(.small)
                     .pointerStyle(.link)
             }
-
             Text(model.transcript)
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.textPrimary)
@@ -92,28 +78,22 @@ struct FileTranscriptionView: View {
 
     private var fileName: String {
         switch model.state {
-        case .transcribing(let name), .done(let name):
-            (name as NSString).deletingPathExtension
-        default:
-            "transcricao"
+        case .transcribing(let name), .done(let name): (name as NSString).deletingPathExtension
+        default: "transcricao"
         }
     }
 
-    private var statusTitle: String {
+    private var status: (title: String, subtitle: String) {
         switch model.state {
-        case .idle: t("Transcrever um arquivo", "Transcribe a file")
-        case .transcribing(let name): t("Transcrevendo \(name)", "Transcribing \(name)")
-        case .done(let name): name
-        case .failed: t("Não deu para transcrever", "Could not transcribe")
-        }
-    }
-
-    private var statusSubtitle: String {
-        switch model.state {
-        case .idle: t("Arraste um áudio aqui ou escolha do disco. Tudo roda no seu Mac.", "Drop an audio file here or pick one from disk. Everything runs on your Mac.")
-        case .transcribing: t("Processando no dispositivo…", "Processing on device…")
-        case .done: t("Pronto. Arraste outro arquivo para transcrever de novo.", "Done. Drop another file to transcribe again.")
-        case .failed(let message): message
+        case .idle:
+            (t("Transcrever um arquivo", "Transcribe a file"),
+             t("Arraste um áudio aqui ou escolha do disco. Tudo roda no seu Mac.", "Drop an audio file here or pick one from disk. Everything runs on your Mac."))
+        case .transcribing(let name):
+            (t("Transcrevendo \(name)", "Transcribing \(name)"), t("Processando no dispositivo…", "Processing on device…"))
+        case .done(let name):
+            (name, t("Pronto. Arraste outro arquivo para transcrever de novo.", "Done. Drop another file to transcribe again."))
+        case .failed(let message):
+            (t("Não deu para transcrever", "Could not transcribe"), message)
         }
     }
 }

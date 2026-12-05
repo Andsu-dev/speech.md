@@ -12,5 +12,11 @@ struct SpeechMDApp: App {
         .windowStyle(.hiddenTitleBar)
         .restorationBehavior(.disabled)
         .defaultLaunchBehavior(.presented)
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button(t("Configurações…", "Settings…")) { appDelegate.showSettings() }
+                    .keyboardShortcut(",")
+            }
+        }
     }
 }
