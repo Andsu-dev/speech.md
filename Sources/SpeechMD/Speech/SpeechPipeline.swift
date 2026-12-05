@@ -1,8 +1,10 @@
 import AVFoundation
+import Accelerate
 import AudioToolbox
 import CoreMedia
 import Foundation
 import Speech
+import Synchronization
 
 enum RecognitionMode: String, CaseIterable, Identifiable, Sendable {
     case lowLatency
@@ -76,6 +78,7 @@ actor SpeechPipeline {
     /// arquivo ainda está sendo lido.
     private static let fileReadChunk: AVAudioFrameCount = 8192
 
+    private let isMeeting: Bool
     private var analyzer: SpeechAnalyzer?
     private var resultTask: Task<Void, Never>?
     private var audioEngine: AVAudioEngine?
@@ -90,12 +93,14 @@ actor SpeechPipeline {
         localeIdentifier: String,
         mode: RecognitionMode,
         inputDeviceUID: String? = nil,
-        contextualTerms: [String] = SpokenTerms.all()
+        contextualTerms: [String] = SpokenTerms.all(),
+        isMeeting: Bool = false
     ) {
         requestedLocale = Locale(identifier: localeIdentifier)
         self.mode = mode
         self.inputDeviceUID = inputDeviceUID
         self.contextualTerms = contextualTerms
+        self.isMeeting = isMeeting
     }
 
     /// Pista de vocabulário para o reconhecedor: os estrangeirismos saem
@@ -151,9 +156,10 @@ actor SpeechPipeline {
         let bridge = try AudioInputBridge(
             sourceFormat: inputFormat,
             analyzerFormat: analyzerFormat,
-            continuation: inputBuilder
+            continuation: inputBuilder,
+            onGateClosed: silenceHandler()
         )
-        input.installTap(onBus: 0, bufferSize: 256, format: inputFormat) { buffer, _ in
+        input.installTap(onBus: 0, bufferSize: 1024, format: inputFormat) { buffer, _ in
             bridge.receive(buffer)
         }
 
@@ -188,7 +194,8 @@ actor SpeechPipeline {
         let bridge = try AudioInputBridge(
             sourceFormat: sourceFormat,
             analyzerFormat: analyzerFormat,
-            continuation: inputBuilder
+            continuation: inputBuilder,
+            onGateClosed: silenceHandler()
         )
 
         self.analyzer = analyzer
@@ -325,9 +332,19 @@ actor SpeechPipeline {
         resetClockOnNextAudio = false
     }
 
+    private func silenceHandler() -> @Sendable (CMTime) -> Void {
+        { [weak self] time in
+            Task(priority: .utility) { await self?.finalize(through: time) }
+        }
+    }
+
+    private func finalize(through time: CMTime) async {
+        try? await analyzer?.finalize(through: time)
+    }
+
     private func preparePipeline() async throws -> PreparedPipeline {
         let options = SpeechAnalyzer.Options(
-            priority: .high,
+            priority: isMeeting ? .utility : .high,
             modelRetention: .lingering
         )
 
@@ -341,10 +358,10 @@ actor SpeechPipeline {
             // O preset de ditado vem sem pontuação — é por isso que o texto
             // sai corrido. Ligar a opção usa o mesmo modelo, sem custo de
             // latência; o SpeechTranscriber do modo de precisão já pontua.
-            var preset = DictationTranscriber.Preset.progressiveShortDictation
+            var preset: DictationTranscriber.Preset = isMeeting ? .longDictation : .progressiveShortDictation
             preset.transcriptionOptions.insert(.punctuation)
             let transcriber = DictationTranscriber(locale: locale, preset: preset)
-            try await ensureAssets(for: [transcriber])
+            try await ensureAssets(for: [transcriber], key: "dictation-\(locale.identifier)")
             let analyzer = SpeechAnalyzer(modules: [transcriber], options: options)
             try await analyzer.setContext(analysisContext())
             return .dictation(analyzer, transcriber)
@@ -360,19 +377,23 @@ actor SpeechPipeline {
             }
             let transcriber = SpeechTranscriber(
                 locale: locale,
-                preset: .progressiveTranscription
+                preset: isMeeting ? .transcription : .progressiveTranscription
             )
-            try await ensureAssets(for: [transcriber])
+            try await ensureAssets(for: [transcriber], key: "speech-\(locale.identifier)")
             let analyzer = SpeechAnalyzer(modules: [transcriber], options: options)
             try await analyzer.setContext(analysisContext())
             return .speech(analyzer, transcriber)
         }
     }
 
-    private func ensureAssets(for modules: [any SpeechModule]) async throws {
+    private static let verifiedAssets = Mutex<Set<String>>([])
+
+    private func ensureAssets(for modules: [any SpeechModule], key: String) async throws {
+        guard !Self.verifiedAssets.withLock({ $0.contains(key) }) else { return }
         if let request = try await AssetInventory.assetInstallationRequest(supporting: modules) {
             try await request.downloadAndInstall()
         }
+        Self.verifiedAssets.withLock { _ = $0.insert(key) }
     }
 
     private func resetRunState(at instant: ContinuousClock.Instant = ContinuousClock().now) {
@@ -386,7 +407,7 @@ actor SpeechPipeline {
         from prepared: PreparedPipeline,
         onEvent: @escaping EventHandler
     ) {
-        resultTask = Task(priority: .high) { [weak self] in
+        resultTask = Task(priority: isMeeting ? .utility : .high) { [weak self] in
             do {
                 switch prepared {
                 case .speech(_, let transcriber):
@@ -485,12 +506,23 @@ private final class AudioInputBridge: @unchecked Sendable {
     private let converter: AVAudioConverter
     private let analyzerFormat: AVAudioFormat
     private let continuation: AsyncStream<AnalyzerInput>.Continuation
+    private let onGateClosed: @Sendable (CMTime) -> Void
     private let lock = NSLock()
+    private var analyzerFramePosition: Int64 = 0
+    private var yieldedEnd: Int64 = 0
+    private var silentSeconds: Double = 0
+    private var isGateOpen = false
+    private var preroll: AVAudioPCMBuffer?
+    private var hasPreroll = false
+
+    private static let speechThreshold: Float = 0.003
+    private static let hangoverSeconds: Double = 0.8
 
     init(
         sourceFormat: AVAudioFormat,
         analyzerFormat: AVAudioFormat,
-        continuation: AsyncStream<AnalyzerInput>.Continuation
+        continuation: AsyncStream<AnalyzerInput>.Continuation,
+        onGateClosed: @escaping @Sendable (CMTime) -> Void
     ) throws {
         guard let converter = AVAudioConverter(from: sourceFormat, to: analyzerFormat) else {
             throw SpeechPipelineError.unavailable
@@ -498,12 +530,45 @@ private final class AudioInputBridge: @unchecked Sendable {
         self.converter = converter
         self.analyzerFormat = analyzerFormat
         self.continuation = continuation
+        self.onGateClosed = onGateClosed
     }
 
     func receive(_ source: AVAudioPCMBuffer) {
         lock.lock()
         defer { lock.unlock() }
 
+        if Self.rms(of: source) >= Self.speechThreshold {
+            if !isGateOpen {
+                converter.reset()
+                isGateOpen = true
+                if hasPreroll, let preroll {
+                    convert(preroll, from: analyzerFramePosition - analyzerFrames(of: preroll))
+                }
+                hasPreroll = false
+            }
+            silentSeconds = 0
+            convert(source, from: analyzerFramePosition)
+            return
+        }
+
+        if isGateOpen {
+            silentSeconds += Double(source.frameLength) / source.format.sampleRate
+            if silentSeconds <= Self.hangoverSeconds {
+                convert(source, from: analyzerFramePosition)
+                return
+            }
+            isGateOpen = false
+            onGateClosed(analyzerTime(analyzerFramePosition))
+        }
+        keepAsPreroll(source)
+        analyzerFramePosition += analyzerFrames(of: source)
+    }
+
+    func finish() {
+        continuation.finish()
+    }
+
+    private func convert(_ source: AVAudioPCMBuffer, from position: Int64) {
         let ratio = analyzerFormat.sampleRate / source.format.sampleRate
         let capacity = AVAudioFrameCount(ceil(Double(source.frameLength) * ratio)) + 1
         guard let converted = AVAudioPCMBuffer(
@@ -524,11 +589,44 @@ private final class AudioInputBridge: @unchecked Sendable {
         }
 
         guard status == .haveData, conversionError == nil else { return }
-        continuation.yield(AnalyzerInput(buffer: converted))
+        let start = max(position, yieldedEnd)
+        yieldedEnd = start + Int64(converted.frameLength)
+        analyzerFramePosition = max(analyzerFramePosition, yieldedEnd)
+        continuation.yield(AnalyzerInput(buffer: converted, bufferStartTime: analyzerTime(start)))
     }
 
-    func finish() {
-        continuation.finish()
+    private func keepAsPreroll(_ source: AVAudioPCMBuffer) {
+        guard let sourceChannels = source.floatChannelData else { return }
+        if preroll == nil
+            || preroll?.format != source.format
+            || (preroll?.frameCapacity ?? 0) < source.frameLength {
+            preroll = AVAudioPCMBuffer(pcmFormat: source.format, frameCapacity: source.frameLength)
+        }
+        guard let preroll, let prerollChannels = preroll.floatChannelData else { return }
+        let planes = source.format.isInterleaved ? 1 : Int(source.format.channelCount)
+        let floats = Int(source.frameLength) * source.stride
+        for plane in 0..<planes {
+            prerollChannels[plane].update(from: sourceChannels[plane], count: floats)
+        }
+        preroll.frameLength = source.frameLength
+        hasPreroll = true
+    }
+
+    private func analyzerFrames(of buffer: AVAudioPCMBuffer) -> Int64 {
+        Int64((Double(buffer.frameLength) * analyzerFormat.sampleRate / buffer.format.sampleRate).rounded())
+    }
+
+    private func analyzerTime(_ frame: Int64) -> CMTime {
+        CMTime(value: frame, timescale: CMTimeScale(analyzerFormat.sampleRate))
+    }
+
+    private static func rms(of buffer: AVAudioPCMBuffer) -> Float {
+        guard let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 else {
+            return .greatestFiniteMagnitude
+        }
+        var value: Float = 0
+        vDSP_rmsqv(channel, buffer.stride, &value, vDSP_Length(buffer.frameLength))
+        return value
     }
 }
 
