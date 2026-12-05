@@ -12,10 +12,7 @@ struct StatsRailView: View {
         .padding(22)
         .frame(width: 292, alignment: .topLeading)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                .stroke(Theme.border, lineWidth: 1)
-        }
+        .shadow(color: Theme.shadow, radius: 1, y: 0.5)
     }
 }
 
@@ -26,7 +23,8 @@ private struct StatLine: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(value)
-                .font(.system(size: 27, weight: .regular, design: .serif))
+                .font(.system(size: 24, weight: .semibold))
+                .tracking(-0.4)
                 .foregroundStyle(Theme.textPrimary)
                 .monospacedDigit()
             Text(label)

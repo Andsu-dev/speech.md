@@ -29,11 +29,7 @@ struct SnippetsView: View {
                             )
                         }
                     }
-                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                            .stroke(Theme.border, lineWidth: 1)
-                    }
+                    .cardSurface()
                 }
             }
             .padding(.horizontal, 36)
@@ -59,17 +55,10 @@ struct SnippetsView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(t("Dicionário", "Dictionary"))
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
-                Text(t("Fale o atalho e ele vira o texto completo: email, link, prompt que você repete sempre.", "Speak the shortcut and it becomes the full text: email, link, a prompt you repeat all the time."))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.7))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 12)
+        PageHeader(
+            title: t("Dicionário", "Dictionary"),
+            subtitle: t("Fale o atalho e ele vira o texto completo: email, link, prompt que você repete sempre.", "Speak the shortcut and it becomes the full text: email, link, a prompt you repeat all the time.")
+        ) {
             Button {
                 PopUpMenu.show(
                     [
@@ -85,15 +74,9 @@ struct SnippetsView: View {
                 )
             } label: {
                 Image(systemName: "square.and.arrow.down")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .frame(width: 36, height: 36)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .stroke(.white.opacity(0.25), lineWidth: 1)
-                    }
+                    .font(.system(size: 12, weight: .semibold))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(QuietButtonStyle())
             .pointerStyle(.link)
             .help(t("Importar dicionário", "Import dictionary"))
             .background { MenuAnchor(view: importAnchor) }
@@ -105,19 +88,11 @@ struct SnippetsView: View {
                     Image(systemName: "plus")
                         .font(.system(size: 11, weight: .semibold))
                     Text(t("Novo atalho", "New shortcut"))
-                        .font(.system(size: 13, weight: .semibold))
                 }
-                .foregroundStyle(Theme.contrastSurface)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 9)
-                .background(.white, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PillButtonStyle())
             .pointerStyle(.link)
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 18)
-        .background(Theme.contrastSurface, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
     }
 
     private func chooseFile() {
@@ -175,7 +150,7 @@ private struct SnippetRow: View {
                 .foregroundStyle(Theme.textPrimary)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(Theme.surfaceHover, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .background(Theme.muted, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
 
             Image(systemName: "arrow.right")
                 .font(.system(size: 10))
@@ -207,8 +182,9 @@ private struct SnippetRow: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
-        .background(isHovering ? Theme.surfaceHover.opacity(0.5) : .clear)
+        .background(isHovering ? Theme.selection : .clear)
         .onHover { isHovering = $0 }
+        .animation(Theme.snappy, value: isHovering)
     }
 }
 

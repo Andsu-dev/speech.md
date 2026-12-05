@@ -32,13 +32,6 @@ struct SidebarView: View {
 
             Spacer(minLength: 24)
 
-            if !isCollapsed {
-                ContyAd()
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 12)
-                    .transition(.opacity)
-            }
-
             VStack(spacing: 2) {
                 NavRow(
                     section: .settings,
@@ -68,17 +61,22 @@ struct SidebarView: View {
                 .padding(.trailing, isCollapsed ? 0 : 10)
                 .frame(maxWidth: isCollapsed ? .infinity : nil, alignment: isCollapsed ? .center : .trailing)
         }
-        .animation(.spring(response: 0.32, dampingFraction: 0.85), value: isCollapsed)
-        .animation(.spring(response: 0.34, dampingFraction: 0.78), value: selection)
+        .animation(Theme.snappy, value: isCollapsed)
+        .animation(Theme.snappy, value: selection)
     }
 
     private var brand: some View {
         HStack(spacing: 10) {
             Image(systemName: "waveform")
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 26, height: 26)
+                .background(Theme.contrastSurface, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .shadow(color: Theme.shadow, radius: 2, y: 1)
             if !isCollapsed {
                 Text("speech.md")
-                    .font(.system(size: 19, weight: .semibold, design: .rounded))
+                    .font(.system(size: 15, weight: .semibold))
+                    .tracking(-0.2)
                     .fixedSize()
             }
         }
@@ -116,12 +114,11 @@ private struct NavRow: View {
         Button(action: action) {
             HStack(spacing: 11) {
                 Image(systemName: section.systemImage)
-                    .font(.system(size: 14, weight: isSelected ? .semibold : .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .frame(width: 19)
-                    .scaleEffect(isSelected ? 1.06 : 1)
                 if !isCollapsed {
                     Text(section.title)
-                        .font(.system(size: 14, weight: isSelected ? .semibold : .regular))
+                        .font(.system(size: 13, weight: .medium))
                         .fixedSize()
                     Spacer(minLength: 0)
                 }
@@ -129,16 +126,15 @@ private struct NavRow: View {
             .foregroundStyle(isSelected ? Theme.textPrimary : Theme.textSecondary)
             .frame(maxWidth: .infinity, alignment: isCollapsed ? .center : .leading)
             .padding(.horizontal, isCollapsed ? 0 : 11)
-            .padding(.vertical, 9)
+            .padding(.vertical, 7)
             .background {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(Theme.surface)
-                        .shadow(color: .black.opacity(0.06), radius: 5, y: 2)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Theme.selection)
                         .matchedGeometryEffect(id: "selection", in: namespace)
                 } else if isHovering {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(Theme.surfaceHover)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Theme.selection.opacity(0.6))
                 }
             }
             .contentShape(Rectangle())
@@ -146,7 +142,7 @@ private struct NavRow: View {
         .buttonStyle(.plain)
         .pointerStyle(.link)
         .onHover { isHovering = $0 }
-        .animation(.easeOut(duration: 0.14), value: isHovering)
+        .animation(Theme.snappy, value: isHovering)
         .help(isCollapsed ? section.title : "")
     }
 }
@@ -197,14 +193,15 @@ private struct LinkRow: View {
             .padding(.vertical, 7)
             .background {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isHovering ? Theme.surfaceHover : .clear)
+                    .fill(isHovering ? Theme.selection.opacity(0.6) : .clear)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .pointerStyle(.link)
         .onHover { isHovering = $0 }
-        .animation(.snappy(duration: 0.25), value: badge)
+        .animation(Theme.snappy, value: badge)
+        .animation(Theme.snappy, value: isHovering)
         .help(isCollapsed ? title : "")
     }
 }

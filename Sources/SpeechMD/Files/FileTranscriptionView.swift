@@ -26,7 +26,7 @@ struct FileTranscriptionView: View {
         VStack(spacing: 10) {
             Image(systemName: model.isBusy ? "waveform" : "waveform.badge.plus")
                 .font(.system(size: 28, weight: .light))
-                .foregroundStyle(isTargeted ? Theme.accent : Theme.textTertiary)
+                .foregroundStyle(isTargeted ? Theme.textPrimary : Theme.textTertiary)
 
             Text(statusTitle)
                 .font(.system(size: 15, weight: .semibold))
@@ -39,21 +39,16 @@ struct FileTranscriptionView: View {
 
             if !model.isBusy {
                 Button(t("Escolher arquivo…", "Choose file…"), action: onChooseFile)
-                    .controlSize(.large)
+                    .buttonStyle(PillButtonStyle())
                     .pointerStyle(.link)
                     .padding(.top, 6)
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 46)
-        .background(isTargeted ? Theme.accent.opacity(0.06) : Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                .strokeBorder(
-                    isTargeted ? Theme.accent : Theme.border,
-                    style: StrokeStyle(lineWidth: isTargeted ? 1.5 : 1, dash: [6, 4])
-                )
-        }
+        .cardSurface(isTargeted ? Theme.surfaceHover : Theme.surface)
+        .scaleEffect(isTargeted ? 1.01 : 1)
+        .animation(Theme.snappy, value: isTargeted)
         .onDrop(of: [.fileURL], isTargeted: $isTargeted) { providers in
             guard let provider = providers.first else { return false }
             _ = provider.loadObject(ofClass: URL.self) { url, _ in
@@ -92,11 +87,7 @@ struct FileTranscriptionView: View {
                 .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .padding(18)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                .stroke(Theme.border, lineWidth: 1)
-        }
+        .cardSurface()
     }
 
     private var fileName: String {
