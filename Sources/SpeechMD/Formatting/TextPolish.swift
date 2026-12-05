@@ -40,7 +40,7 @@ enum TextPolish {
 
         guard let response = try? await session.respond(
             to: prompt,
-            options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: max(64, text.count))
+            options: GenerationOptions(sampling: .greedy, maximumResponseTokens: max(64, text.count))
         ) else { return text }
 
         var output = response.content
