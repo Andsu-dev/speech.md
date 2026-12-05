@@ -29,3 +29,13 @@ None of this is notarization: the build is not signed with an Apple Developer
 ID, so a download from the browser is still blocked by Gatekeeper. The brew
 cask clears the quarantine flag on install, which is why it opens on the first
 click.
+
+## CI
+
+`.github/workflows/release.yml` signs with the same identity when the secrets
+`SIGNING_CERT_P12` (base64 of the `.p12`) and `SIGNING_CERT_PASSWORD` exist:
+it imports them into a temporary keychain, exports
+`SPEECH_SIGN_IDENTITY="speech.md Local"` for `bundle.sh`, and deletes the
+keychain at the end. Without them the release is signed ad-hoc, and every
+update asks for the permissions again. Setup commands are in the README,
+under Development.
