@@ -10,5 +10,7 @@ struct SpeechMDApp: App {
             NotetakerShell(model: meetings)
         }
         .windowStyle(.hiddenTitleBar)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.presented)
     }
 }

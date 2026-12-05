@@ -69,7 +69,9 @@ enum SystemPermission: String, CaseIterable, Identifiable {
             }
             AVCaptureDevice.requestAccess(for: .audio) { _ in }
         case .screenRecording:
-            CGRequestScreenCaptureAccess()
+            if !CGRequestScreenCaptureAccess() {
+                openSettings()
+            }
         case .accessibility:
             let promptKey = "AXTrustedCheckOptionPrompt"
             _ = AXIsProcessTrustedWithOptions([promptKey: true] as CFDictionary)
