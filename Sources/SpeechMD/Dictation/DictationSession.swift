@@ -107,7 +107,8 @@ final class DictationSession {
                 )
                 self.pipeline = pipeline
                 try await pipeline.startMicrophone { [weak self] event in
-                    self?.liveText = event.accumulatedText
+                    guard let self, liveText != event.accumulatedText else { return }
+                    liveText = event.accumulatedText
                 }
                 guard !Task.isCancelled else { return }
                 state = .listening
@@ -142,7 +143,7 @@ final class DictationSession {
                 return
             }
 
-            var text = expand(raw)
+            var text = SpokenCommands.apply(expand(raw))
             if polishTerms {
                 text = await TermPolisher.polish(text, localeIdentifier: localeIdentifier)
             }
