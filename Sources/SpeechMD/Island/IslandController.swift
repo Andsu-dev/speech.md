@@ -55,6 +55,30 @@ final class IslandController {
         }
     }
 
+    var meetingPrompt: DetectedCall? {
+        didSet {
+            guard meetingPrompt != oldValue else { return }
+            render()
+        }
+    }
+
+    var onRecordMeeting: (() -> Void)?
+    var onDismissMeeting: (() -> Void)?
+
+    func showMeetingPrompt(_ call: DetectedCall) {
+        warning = nil
+        meetingPrompt = call
+        isVisible = true
+    }
+
+    func dismissMeetingPrompt() {
+        guard meetingPrompt != nil else { return }
+        meetingPrompt = nil
+        if !isSessionActive, result == nil {
+            isVisible = staysVisible
+        }
+    }
+
     private var isClosing = false {
         didSet {
             guard isClosing != oldValue else { return }
@@ -237,7 +261,10 @@ final class IslandController {
             },
             onActivate: { [weak self] in self?.onActivate?() },
             onDragChange: { [weak self] in self?.dragChanged() },
-            onDragEnd: { [weak self] moved in self?.dragEnded(moved: moved) }
+            onDragEnd: { [weak self] moved in self?.dragEnded(moved: moved) },
+            meetingPrompt: meetingPrompt,
+            onRecordMeeting: { [weak self] in self?.onRecordMeeting?() },
+            onDismissMeeting: { [weak self] in self?.onDismissMeeting?() }
         )
 
         let size = contentSize(for: placement)
@@ -273,7 +300,7 @@ final class IslandController {
     /// Em pé só enquanto ela é o indicador; com aviso ou resultado tem texto
     /// pra mostrar e ela volta a deitar, ainda encostada na mesma borda.
     private func isVertical(at placement: IslandPlacement) -> Bool {
-        placement.isVertical && warning == nil && result == nil
+        placement.isVertical && warning == nil && result == nil && meetingPrompt == nil
     }
 
     /// O tamanho do painel em cada vaga. Sai daqui tanto o que a ilha ocupa
@@ -291,7 +318,7 @@ final class IslandController {
             + DynamicIslandView.warningEarWidth + 24
         let bubbleHeight = result.map {
             DynamicIslandView.resultHeight(for: $0, notchWidth: notchWidth)
-        } ?? 0
+        } ?? (meetingPrompt == nil ? 0 : DynamicIslandView.meetingPromptHeight)
         return NSSize(
             width: max(pillWidth, DynamicIslandView.resultWidth(notchWidth: notchWidth) + 24),
             height: DynamicIslandView.height + 24 + bubbleHeight
