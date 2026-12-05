@@ -1,8 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// Logos de marca não existem no SF Symbols, então os SVGs oficiais vão
-/// embutidos aqui. Marcados como template pra herdarem foregroundStyle.
 enum BrandIcon {
     static let github = image(path: githubPath)
     static let x = image(path: xPath)

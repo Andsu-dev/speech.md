@@ -2,8 +2,6 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// Enquanto um campo grava, os atalhos globais saem do ar: um hotkey do Carbon
-/// consome a combinação antes de qualquer view, e a tecla nunca chegaria aqui.
 @MainActor
 @Observable
 final class HotkeyCapture {
@@ -12,10 +10,6 @@ final class HotkeyCapture {
     var isCapturing = false
 }
 
-/// Campo que captura a próxima combinação de teclas pressionada.
-///
-/// A captura mora num NSView, não num Button: botão focado no macOS é acionado
-/// por Space/Return, então essas teclas nunca chegariam ao gravador.
 struct ShortcutRecorderView: View {
     @Binding var binding: HotkeyBinding
 
@@ -31,35 +25,24 @@ struct ShortcutRecorderView: View {
                     .stroke(isRecording ? Theme.accent : Theme.border, lineWidth: isRecording ? 1.5 : 1)
             }
             .overlay {
-                label
-                    .font(.system(size: 13, weight: .medium, design: isRecording ? .default : .rounded))
-                    .foregroundStyle(isRecording ? Theme.accent : Theme.textPrimary)
-                    .allowsHitTesting(false)
+                Group {
+                    if isRecording { Text(t("Pressione as teclas", "Press the keys")) } else { HotkeyLabel(binding: binding) }
+                }
+                .font(.system(size: 13, weight: .medium, design: isRecording ? .default : .rounded))
+                .foregroundStyle(isRecording ? Theme.accent : Theme.textPrimary)
+                .allowsHitTesting(false)
             }
-    }
-
-    @ViewBuilder
-    private var label: some View {
-        if isRecording {
-            Text(t("Pressione as teclas", "Press the keys"))
-        } else {
-            HotkeyLabel(binding: binding)
-        }
     }
 }
 
-/// A tecla fn tem o globo gravado nela desde os teclados com emoji — sem ele
-/// o atalho não parece a tecla que a pessoa vai apertar. Fonte e cor vêm de
-/// quem usa.
 struct HotkeyLabel: View {
     let binding: HotkeyBinding
-    var iconSize: CGFloat = 12
 
     var body: some View {
         HStack(spacing: 5) {
             if binding.isFunctionKey {
                 Image(systemName: "globe")
-                    .font(.system(size: iconSize, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
             }
             Text(binding.displayString)
         }
@@ -109,11 +92,7 @@ final class KeyCaptureNSView: NSView {
             return
         }
         guard event.modifierFlags.contains(.function) else { return }
-        capture(.fn)
-    }
-
-    private func capture(_ binding: HotkeyBinding) {
-        onCapture?(binding)
+        onCapture?(.fn)
         isRecording = false
     }
 
@@ -122,8 +101,7 @@ final class KeyCaptureNSView: NSView {
             super.keyDown(with: event)
             return
         }
-
-        if event.keyCode == 53 { // esc cancela
+        if event.keyCode == 53 {
             isRecording = false
             return
         }
@@ -134,12 +112,10 @@ final class KeyCaptureNSView: NSView {
                 .intersection([.control, .option, .shift, .command]).rawValue
         )
         guard candidate.isValid else { return }
-
-        capture(candidate)
+        onCapture?(candidate)
+        isRecording = false
     }
 
-    /// Combinação com ⌘ vira key equivalent e seria consumida pelo menu antes
-    /// de chegar no keyDown — interceptar aqui é o que deixa ⌘ gravável.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard isRecording else { return false }
         keyDown(with: event)

@@ -2,7 +2,6 @@ import AppKit
 import SwiftUI
 
 extension Notification.Name {
-    static let speechMDNavigate = Notification.Name("SpeechMDNavigate")
     static let speechMDToggleDictation = Notification.Name("SpeechMDToggleDictation")
 }
 
@@ -11,100 +10,82 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     static private(set) weak var shared: AppDelegate?
 
     weak var mainWindow: NSWindow?
+    private var settingsWindow: NSWindow?
     private var statusBarController: StatusBarController?
     private var isTerminatingCompletely = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Self.shared = self
         statusBarController = StatusBarController(appDelegate: self)
+        Updater.shared.checkInBackground()
 
-        // Permite que o desligamento do sistema não seja bloqueado
-        NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.willPowerOffNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in
-                self?.isTerminatingCompletely = true
-            }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.isTerminatingCompletely = true }
         }
-
-        // Aguarda a janela ser instanciada pelo SwiftUI para capturá-la
         DispatchQueue.main.async { [weak self] in
-            self?.findAndConfigureMainWindow()
+            self?.findMainWindow()
             self?.updateActivationPolicy()
         }
     }
 
-    func findAndConfigureMainWindow() {
-        if let window = NSApp.windows.first(where: { !($0 is NSPanel) }) {
-            self.mainWindow = window
-            window.delegate = self
-            window.isReleasedWhenClosed = false
-        }
+    private func findMainWindow() {
+        guard let window = NSApp.windows.first(where: { !($0 is NSPanel) }) else { return }
+        mainWindow = window
+        window.delegate = self
+        window.isReleasedWhenClosed = false
     }
 
-    // Intercepta o fechamento da janela (botão vermelho "X" ou Cmd+W)
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         sender.orderOut(nil)
         updateActivationPolicy()
         return false
     }
 
-    // Intercepta o "Encerrar" da Dock ou Cmd+Q para manter o app rodando se desejado
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if isTerminatingCompletely {
-            return .terminateNow
-        }
-
-        // Se o usuário fechar/encerrar pela Dock, apenas oculta a janela e retira da Dock,
-        // mantendo o ditado, a ilha e a barra de menus funcionando em background.
-        hideMainWindowAndDock()
+        if isTerminatingCompletely { return .terminateNow }
+        mainWindow?.orderOut(nil)
+        updateActivationPolicy()
         return .terminateCancel
     }
 
-    // Ao clicar no app no Launchpad/Spotlight/Finder ou via terminal
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         showMainWindow()
         return false
     }
 
     func showMainWindow() {
-        if mainWindow == nil {
-            findAndConfigureMainWindow()
-        }
-
-        let alwaysHide = UserDefaults.standard.bool(forKey: "alwaysHideFromDock")
-        if !alwaysHide {
-            NSApp.setActivationPolicy(.regular)
-        }
-
-        if let window = mainWindow {
-            window.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
-        }
+        if mainWindow == nil { findMainWindow() }
+        if !UserDefaults.standard.bool(forKey: "alwaysHideFromDock") { NSApp.setActivationPolicy(.regular) }
+        mainWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
-    func hideMainWindowAndDock() {
-        mainWindow?.orderOut(nil)
-        updateActivationPolicy()
+    func showSettings() {
+        if settingsWindow == nil {
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 720, height: 520),
+                styleMask: [.titled, .closable, .fullSizeContentView],
+                backing: .buffered,
+                defer: false
+            )
+            window.title = t("Configurações", "Settings")
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.isMovableByWindowBackground = true
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: SettingsView(settings: .shared))
+            window.center()
+            settingsWindow = window
+        }
+        settingsWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     func updateActivationPolicy() {
-        let alwaysHide = UserDefaults.standard.bool(forKey: "alwaysHideFromDock")
-        let hideWhenClosed = UserDefaults.standard.object(forKey: "hideFromDockWhenClosed") as? Bool ?? true
-
-        let isWindowVisible = mainWindow?.isVisible ?? false
-
-        if alwaysHide {
-            NSApp.setActivationPolicy(.accessory)
-        } else if !isWindowVisible && hideWhenClosed {
-            // Janela fechada e opção de sair da Dock ativada -> remove da Dock
-            NSApp.setActivationPolicy(.accessory)
-        } else {
-            // Janela visível ou usuário quer manter na Dock
-            NSApp.setActivationPolicy(.regular)
-        }
+        let defaults = UserDefaults.standard
+        let hideWhenClosed = defaults.object(forKey: "hideFromDockWhenClosed") as? Bool ?? true
+        let hidden = defaults.bool(forKey: "alwaysHideFromDock") || (!(mainWindow?.isVisible ?? false) && hideWhenClosed)
+        NSApp.setActivationPolicy(hidden ? .accessory : .regular)
     }
 
     func terminateCompletely() {

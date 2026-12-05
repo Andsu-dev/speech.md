@@ -5,55 +5,101 @@ struct MeetingFeedView: View {
     let model: MeetingSession
     let elapsed: TimeInterval
     let capturesSystemAudio: Bool
-    let onStartMeeting: () -> Void
+    let onToggleMeeting: () -> Void
     let onUseMicrophoneOnly: () -> Void
 
-    private var isRecording: Bool { model.phase.isRunning }
-
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                if isRecording {
-                    LiveMeetingView(model: model, elapsed: elapsed, onStop: onStartMeeting)
-                } else {
-                    startBar
+        Page {
+            if model.phase.isRunning {
+                liveHeader
+                HStack(alignment: .top, spacing: 14) {
+                    channel(t("Você", "You"), systemImage: "person.fill", accent: Theme.textPrimary, model.you)
+                    channel(t("Outros", "Others"), systemImage: "person.2.fill", accent: Theme.live, model.others)
                 }
-                if case .failed(let message) = model.phase {
-                    failureCard(message)
+            } else {
+                PageHeader(
+                    title: t("Gravar reunião", "Record meeting"),
+                    subtitle: t("Sua voz e a dos outros participantes, separadas e no seu Mac.", "Your voice and the other participants, on separate channels, on your Mac.")
+                ) {
+                    Button(action: onToggleMeeting) {
+                        PillLabel(title: t("Começar", "Start"), systemImage: "record.circle")
+                    }
+                    .buttonStyle(PillButtonStyle())
+                    .pointerStyle(.link)
                 }
-
-                if days.isEmpty, !isRecording {
-                    emptyState
+                if case .failed(let message) = model.phase { failureCard(message) }
+                if days.isEmpty {
+                    EmptyState(
+                        systemImage: "waveform",
+                        title: t("Nenhuma reunião gravada", "No meetings recorded"),
+                        subtitle: t("Clique em Começar para gravar sua primeira reunião.", "Click Start to record your first meeting.")
+                    )
                 }
+            }
 
-                ForEach(days) { day in
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Text(day.label.uppercased())
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(Theme.textTertiary)
-                                .tracking(0.6)
-                            Spacer()
-                            Image(systemName: "magnifyingglass")
-                                .font(.system(size: 12))
-                                .foregroundStyle(Theme.textTertiary)
-                        }
-
-                        VStack(spacing: 0) {
-                            ForEach(Array(day.meetings.enumerated()), id: \.element.id) { index, meeting in
-                                if index > 0 {
-                                    Divider().overlay(Theme.border)
-                                }
-                                MeetingRow(meeting: meeting)
-                            }
-                        }
-                        .cardSurface()
+            ForEach(days) { day in
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionLabel(title: day.label)
+                    DividedCard {
+                        ForEach(day.meetings) { MeetingRow(meeting: $0) }
                     }
                 }
             }
-            .padding(.horizontal, 36)
-            .padding(.vertical, 30)
         }
+    }
+
+    private var liveHeader: some View {
+        HStack(spacing: 12) {
+            Circle().fill(Theme.live).frame(width: 7, height: 7)
+            Text(model.phase == .preparing ? t("Preparando modelo…", "Preparing model…") : t("Gravando", "Recording"))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+            Text(Duration.seconds(elapsed), format: .time(pattern: .minuteSecond))
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Theme.textSecondary)
+                .monospacedDigit()
+            Spacer(minLength: 12)
+            Button(action: onToggleMeeting) {
+                PillLabel(title: t("Encerrar", "Finish"), systemImage: "stop.fill")
+            }
+            .buttonStyle(PillButtonStyle.live)
+            .pointerStyle(.link)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .cardSurface()
+    }
+
+    private func channel(_ title: String, systemImage: String, accent: Color, _ channel: MeetingSession.Channel) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 11))
+                    .foregroundStyle(accent)
+                    .frame(width: 24, height: 24)
+                    .background(accent.opacity(0.12), in: Circle())
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                Spacer(minLength: 4)
+                if let lag = channel.lagMilliseconds {
+                    Text("\(Int(lag)) ms")
+                        .font(.system(size: 10).monospacedDigit())
+                        .foregroundStyle(Theme.textTertiary)
+                }
+            }
+            ScrollView {
+                Text(channel.text.isEmpty ? t("Aguardando áudio…", "Waiting for audio…") : channel.text)
+                    .font(.system(size: 13))
+                    .foregroundStyle(channel.text.isEmpty ? Theme.textTertiary : Theme.textPrimary)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+            .frame(minHeight: 180)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .cardSurface()
     }
 
     private func failureCard(_ message: String) -> some View {
@@ -68,17 +114,11 @@ struct MeetingFeedView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-
                 if capturesSystemAudio {
                     HStack(spacing: 8) {
-                        Button {
-                            SystemPermission.screenRecording.requestIfPossible()
-                        } label: {
-                            Text(t("Permitir", "Allow"))
-                        }
-                        .buttonStyle(PillButtonStyle())
-                        .pointerStyle(.link)
-
+                        Button(t("Permitir", "Allow")) { SystemPermission.screenRecording.request() }
+                            .buttonStyle(PillButtonStyle())
+                            .pointerStyle(.link)
                         Button(t("Gravar só meu microfone", "Record my microphone only"), action: onUseMicrophoneOnly)
                             .font(.system(size: 12))
                             .controlSize(.small)
@@ -89,145 +129,40 @@ struct MeetingFeedView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(16)
-        .background(Theme.live.opacity(0.08), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "waveform")
-                .font(.system(size: 26, weight: .light))
-                .foregroundStyle(Theme.textTertiary)
-            Text(t("Nenhuma reunião gravada", "No meetings recorded"))
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.textPrimary)
-            Text(t("Clique em Começar para gravar sua primeira reunião.", "Click Start to record your first meeting."))
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.textSecondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 64)
-    }
-
-    private var startBar: some View {
-        PageHeader(
-            title: isRecording ? t("Gravando reunião", "Recording meeting") : t("Gravar reunião", "Record meeting"),
-            subtitle: t("Sua voz e a dos outros participantes, separadas e no seu Mac.", "Your voice and the other participants, on separate channels, on your Mac.")
-        ) {
-            Button(action: onStartMeeting) {
-                HStack(spacing: 7) {
-                    Image(systemName: isRecording ? "stop.fill" : "record.circle")
-                        .font(.system(size: 12, weight: .semibold))
-                    Text(isRecording ? t("Parar", "Stop") : t("Começar", "Start"))
-                }
-            }
-            .buttonStyle(isRecording ? PillButtonStyle(fill: Theme.live, foreground: .white) : PillButtonStyle())
-            .pointerStyle(.link)
-        }
+        .tintedCard(Theme.live)
     }
 }
 
 private struct MeetingRow: View {
     let meeting: Meeting
 
-    @State private var isHovering = false
-
     var body: some View {
-        HStack(alignment: .top, spacing: 18) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text(meeting.formattedTime)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.textSecondary)
-                    .monospacedDigit()
-                if meeting.isLive {
-                    LiveBadge()
-                }
-            }
-            .frame(width: 66, alignment: .leading)
-
+        HoverRow(verticalPadding: 16) {
+            Text(meeting.startedAt, format: .dateTime.hour().minute())
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Theme.textSecondary)
+                .monospacedDigit()
+                .frame(width: 66, alignment: .leading)
             VStack(alignment: .leading, spacing: 6) {
                 Text(meeting.title)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.textPrimary)
-
                 Text(meeting.excerpt)
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
-
                 HStack(spacing: 12) {
-                    MetaLabel(systemImage: "clock", text: meeting.formattedDuration)
-                    MetaLabel(systemImage: "person.2", text: "\(meeting.participants)")
+                    Label(meeting.formattedDuration, systemImage: "clock")
+                    Label("\(meeting.participants)", systemImage: "person.2")
                 }
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.textTertiary)
                 .padding(.top, 2)
             }
-
-            Spacer(minLength: 12)
-
-            HStack(spacing: 4) {
-                RowAction(systemImage: "play.fill")
-                RowAction(systemImage: "doc.on.doc")
-                RowAction(systemImage: "sparkles")
-                RowAction(systemImage: "ellipsis")
-            }
-            .opacity(isHovering ? 1 : 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } actions: {
+            RowButton(systemImage: "doc.on.doc") { copyToPasteboard(meeting.transcript) }
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 16)
-        .background(isHovering ? Theme.selection : .clear)
-        .onHover { isHovering = $0 }
-        .animation(Theme.snappy, value: isHovering)
-    }
-}
-
-private struct LiveBadge: View {
-    var body: some View {
-        HStack(spacing: 4) {
-            Circle()
-                .fill(Theme.live)
-                .frame(width: 5, height: 5)
-            Text(t("AO VIVO", "LIVE"))
-                .font(.system(size: 9, weight: .bold))
-                .tracking(0.4)
-        }
-        .foregroundStyle(Theme.live)
-        .padding(.horizontal, 6)
-        .padding(.vertical, 3)
-        .background(Theme.live.opacity(0.1), in: Capsule())
-    }
-}
-
-private struct MetaLabel: View {
-    let systemImage: String
-    let text: String
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Image(systemName: systemImage)
-                .font(.system(size: 10))
-            Text(text)
-                .font(.system(size: 11))
-        }
-        .foregroundStyle(Theme.textTertiary)
-    }
-}
-
-private struct RowAction: View {
-    let systemImage: String
-
-    @State private var isHovering = false
-
-    var body: some View {
-        Image(systemName: systemImage)
-            .font(.system(size: 12))
-            .foregroundStyle(Theme.textSecondary)
-            .frame(width: 28, height: 28)
-            .background {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(isHovering ? Theme.selection : .clear)
-            }
-            .onHover { isHovering = $0 }
-            .animation(Theme.snappy, value: isHovering)
     }
 }

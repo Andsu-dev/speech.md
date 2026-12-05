@@ -10,5 +10,11 @@ struct SpeechMDApp: App {
             NotetakerShell(model: meetings)
         }
         .windowStyle(.hiddenTitleBar)
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button(t("Configurações…", "Settings…")) { appDelegate.showSettings() }
+                    .keyboardShortcut(",")
+            }
+        }
     }
 }
