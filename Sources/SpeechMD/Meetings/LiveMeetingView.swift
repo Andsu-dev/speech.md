@@ -17,7 +17,7 @@ struct LiveMeetingView: View {
                     channel(
                         title: t("Você", "You"),
                         systemImage: "person.fill",
-                        accent: Theme.accent,
+                        accent: Theme.textPrimary,
                         text: model.youTranscript,
                         metrics: model.youMetrics
                     )
@@ -39,12 +39,12 @@ struct LiveMeetingView: View {
                 Circle().fill(Theme.live).frame(width: 7, height: 7)
                 Text(model.phase == .preparing ? t("Preparando modelo…", "Preparing model…") : t("Gravando", "Recording"))
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.textPrimary)
             }
 
             Text(formattedElapsed)
-                .font(.system(size: 13, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.7))
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Theme.textSecondary)
                 .monospacedDigit()
 
             Spacer(minLength: 12)
@@ -54,19 +54,14 @@ struct LiveMeetingView: View {
                     Image(systemName: "stop.fill")
                         .font(.system(size: 11, weight: .semibold))
                     Text(t("Encerrar", "Finish"))
-                        .font(.system(size: 13, weight: .semibold))
                 }
-                .foregroundStyle(Theme.contrastSurface)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 9)
-                .background(.white, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PillButtonStyle(fill: Theme.live, foreground: .white))
             .pointerStyle(.link)
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 16)
-        .background(Theme.contrastSurface, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .cardSurface()
     }
 
     private func channel(
@@ -105,11 +100,7 @@ struct LiveMeetingView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                .stroke(Theme.border, lineWidth: 1)
-        }
+        .cardSurface()
     }
 
     private func errorCard(_ message: String) -> some View {

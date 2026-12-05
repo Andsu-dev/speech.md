@@ -46,11 +46,7 @@ struct DictationView: View {
                                 )
                             }
                         }
-                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                                .stroke(Theme.border, lineWidth: 1)
-                        }
+                        .cardSurface()
                     }
                 }
             }
@@ -64,46 +60,24 @@ struct DictationView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(headerTitle)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
-                Text(instructions)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.7))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 12)
-
+        PageHeader(title: headerTitle, subtitle: instructions) {
             HotkeyLabel(binding: hotkey)
-                .font(.system(size: 12, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.75))
-                .padding(.horizontal, 11)
-                .frame(height: 34)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .stroke(.white.opacity(0.25), lineWidth: 1)
-                }
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.textSecondary)
+                .padding(.horizontal, 10)
+                .frame(height: 32)
+                .background(Theme.muted, in: Capsule())
 
             Button(action: onToggle) {
                 HStack(spacing: 7) {
                     Image(systemName: session.isRunning ? "stop.fill" : "mic.fill")
                         .font(.system(size: 12, weight: .semibold))
                     Text(session.isRunning ? t("Parar", "Stop") : t("Falar", "Speak"))
-                        .font(.system(size: 13, weight: .semibold))
                 }
-                .foregroundStyle(Theme.contrastSurface)
-                .padding(.horizontal, 16)
-                .frame(height: 34)
-                .background(.white, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(session.isRunning ? PillButtonStyle(fill: Theme.live, foreground: .white) : PillButtonStyle())
             .pointerStyle(.link)
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 18)
-        .background(Theme.contrastSurface, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
     }
 
     private var headerTitle: String {
@@ -127,11 +101,7 @@ struct DictationView: View {
                 .textSelection(.enabled)
         }
         .padding(18)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                .stroke(Theme.live.opacity(0.4), lineWidth: 1)
-        }
+        .cardSurface()
     }
 
     private var instructions: String {
@@ -159,21 +129,12 @@ struct DictationView: View {
                 SystemPermission.accessibility.requestIfPossible()
             } label: {
                 Text(t("Permitir", "Allow"))
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
-                    .background(Theme.contrastSurface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PillButtonStyle())
             .pointerStyle(.link)
         }
         .padding(16)
         .background(Theme.highlight.opacity(0.1), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                .stroke(Theme.highlight.opacity(0.4), lineWidth: 1)
-        }
     }
 
     private var emptyState: some View {
@@ -236,7 +197,8 @@ private struct DictationRow: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
-        .background(isHovering ? Theme.surfaceHover.opacity(0.6) : .clear)
+        .background(isHovering ? Theme.selection : .clear)
         .onHover { isHovering = $0 }
+        .animation(Theme.snappy, value: isHovering)
     }
 }

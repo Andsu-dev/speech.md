@@ -30,11 +30,13 @@ struct NotetakerShell: View {
                         .padding(.trailing, 30)
                 }
             }
-            .background(Theme.canvas)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+            .cardSurface(Theme.canvas)
+            .padding([.vertical, .trailing], Theme.contentInset)
         }
         .id(settings.localeIdentifier)
         .frame(minWidth: 1_060, minHeight: 700)
-        .background(Theme.canvas)
+        .background(Theme.sidebarBackground)
         .onAppear {
             registerHotkeys()
             gesture.onStart = startDictation

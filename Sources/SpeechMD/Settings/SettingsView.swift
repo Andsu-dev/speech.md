@@ -11,9 +11,10 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                Text(t("Configurações", "Settings"))
-                    .font(.system(size: 25, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
+                PageHeader(
+                    title: t("Configurações", "Settings"),
+                    subtitle: t("Permissões, atalho e como a transcrição se comporta.", "Permissions, shortcut and how transcription behaves.")
+                )
 
                 SettingsGroup(t("Permissões", "Permissions")) {
                     ForEach(Array(SystemPermission.allCases.enumerated()), id: \.element.id) { index, permission in
@@ -257,13 +258,8 @@ private struct PermissionRow: View {
                     permission.requestIfPossible()
                 } label: {
                     Text(t("Permitir", "Allow"))
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        .background(Theme.contrastSurface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PillButtonStyle())
                 .pointerStyle(.link)
             }
         }
@@ -291,11 +287,7 @@ private struct SettingsGroup<Content: View>: View {
             VStack(spacing: 0) {
                 content
             }
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                    .stroke(Theme.border, lineWidth: 1)
-            }
+            .cardSurface()
         }
     }
 }
@@ -334,21 +326,16 @@ private struct SettingsPicker<Value: Hashable>: View {
         .frame(width: Theme.controlWidth, height: 28)
         .background {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Theme.surfaceHover)
-                .brightness(isHovering && !isOpen ? 0.035 : 0)
-                .shadow(color: .black.opacity(isOpen ? 0.22 : 0), radius: 6, y: 2)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(isOpen ? Theme.accent : Theme.border, lineWidth: 1)
+                .fill(isHovering || isOpen ? Theme.surfaceHover : Theme.muted)
+                .shadow(color: .black.opacity(isOpen ? 0.12 : 0), radius: 6, y: 2)
         }
         .scaleEffect(isOpen ? 0.985 : 1)
         .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .pointerStyle(.link)
         .onHover { isHovering = $0 }
         .onTapGesture { present() }
-        .animation(.spring(response: 0.25, dampingFraction: 0.8), value: isHovering)
-        .animation(.spring(response: 0.28, dampingFraction: 0.78), value: isOpen)
+        .animation(Theme.snappy, value: isHovering)
+        .animation(Theme.snappy, value: isOpen)
         .animation(.snappy(duration: 0.2), value: currentLabel)
         .background { MenuAnchor(view: anchor) }
     }

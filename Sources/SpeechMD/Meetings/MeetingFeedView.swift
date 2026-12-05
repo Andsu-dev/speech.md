@@ -47,11 +47,7 @@ struct MeetingFeedView: View {
                                 MeetingRow(meeting: meeting)
                             }
                         }
-                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                                .stroke(Theme.border, lineWidth: 1)
-                        }
+                        .cardSurface()
                     }
                 }
             }
@@ -79,13 +75,8 @@ struct MeetingFeedView: View {
                             SystemPermission.screenRecording.requestIfPossible()
                         } label: {
                             Text(t("Permitir", "Allow"))
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(Theme.contrastSurface, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PillButtonStyle())
                         .pointerStyle(.link)
 
                         Button(t("Gravar só meu microfone", "Record my microphone only"), action: onUseMicrophoneOnly)
@@ -100,10 +91,6 @@ struct MeetingFeedView: View {
         }
         .padding(16)
         .background(Theme.live.opacity(0.08), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                .stroke(Theme.live.opacity(0.3), lineWidth: 1)
-        }
     }
 
     private var emptyState: some View {
@@ -123,35 +110,20 @@ struct MeetingFeedView: View {
     }
 
     private var startBar: some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(isRecording ? t("Gravando reunião", "Recording meeting") : t("Gravar reunião", "Record meeting"))
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
-                Text(t("Sua voz e a dos outros participantes, separadas e no seu Mac.", "Your voice and the other participants, on separate channels, on your Mac."))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.7))
-            }
-            Spacer(minLength: 12)
-
+        PageHeader(
+            title: isRecording ? t("Gravando reunião", "Recording meeting") : t("Gravar reunião", "Record meeting"),
+            subtitle: t("Sua voz e a dos outros participantes, separadas e no seu Mac.", "Your voice and the other participants, on separate channels, on your Mac.")
+        ) {
             Button(action: onStartMeeting) {
                 HStack(spacing: 7) {
                     Image(systemName: isRecording ? "stop.fill" : "record.circle")
                         .font(.system(size: 12, weight: .semibold))
                     Text(isRecording ? t("Parar", "Stop") : t("Começar", "Start"))
-                        .font(.system(size: 13, weight: .semibold))
                 }
-                .foregroundStyle(Theme.contrastSurface)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 9)
-                .background(.white, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(isRecording ? PillButtonStyle(fill: Theme.live, foreground: .white) : PillButtonStyle())
             .pointerStyle(.link)
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 18)
-        .background(Theme.contrastSurface, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
     }
 }
 
@@ -203,9 +175,9 @@ private struct MeetingRow: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 16)
-        .background(isHovering ? Theme.surfaceHover.opacity(0.6) : .clear)
+        .background(isHovering ? Theme.selection : .clear)
         .onHover { isHovering = $0 }
-        .animation(.easeOut(duration: 0.12), value: isHovering)
+        .animation(Theme.snappy, value: isHovering)
     }
 }
 
@@ -253,8 +225,9 @@ private struct RowAction: View {
             .frame(width: 28, height: 28)
             .background {
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(isHovering ? Theme.border.opacity(0.6) : .clear)
+                    .fill(isHovering ? Theme.selection : .clear)
             }
             .onHover { isHovering = $0 }
+            .animation(Theme.snappy, value: isHovering)
     }
 }
