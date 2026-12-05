@@ -10,6 +10,8 @@ struct SpeechMDApp: App {
             NotetakerShell(model: meetings)
         }
         .windowStyle(.hiddenTitleBar)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.presented)
         .commands {
             CommandGroup(replacing: .appSettings) {
                 Button(t("Configurações…", "Settings…")) { appDelegate.showSettings() }

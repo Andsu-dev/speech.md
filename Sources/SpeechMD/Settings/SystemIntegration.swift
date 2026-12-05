@@ -41,7 +41,9 @@ enum SystemPermission: String, CaseIterable, Identifiable {
             }
             AVCaptureDevice.requestAccess(for: .audio) { _ in }
         case .screenRecording:
-            CGRequestScreenCaptureAccess()
+            if !CGRequestScreenCaptureAccess() {
+                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+            }
         case .accessibility:
             _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
         }

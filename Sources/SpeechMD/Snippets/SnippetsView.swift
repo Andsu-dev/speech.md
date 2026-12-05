@@ -57,16 +57,27 @@ struct SnippetsView: View {
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
                                 .background(Theme.muted, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                            Image(systemName: "arrow.right")
-                                .font(.system(size: 10))
-                                .foregroundStyle(Theme.textTertiary)
-                                .padding(.top, 8)
-                            Text(snippet.expansion)
-                                .font(.system(size: 13))
-                                .foregroundStyle(Theme.textSecondary)
-                                .lineLimit(1)
-                                .padding(.top, 5)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                            if snippet.trigger != snippet.expansion {
+                                Image(systemName: "arrow.right")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(Theme.textTertiary)
+                                    .padding(.top, 8)
+                                Text(snippet.expansion)
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(Theme.textSecondary)
+                                    .lineLimit(1)
+                                    .padding(.top, 5)
+                            }
+                            if snippet.isLearned {
+                                Text(t("aprendida", "learned"))
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(Theme.textTertiary)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .background(Theme.muted, in: Capsule())
+                                    .padding(.top, 5)
+                            }
+                            Spacer(minLength: 0)
                         } actions: {
                             RowButton(systemImage: "pencil") { editing = snippet }
                             RowButton(systemImage: "trash") { store.delete(snippet) }

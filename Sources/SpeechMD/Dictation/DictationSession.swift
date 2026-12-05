@@ -57,7 +57,10 @@ final class DictationSession {
                     contextualTerms: contextualTerms
                 )
                 self.pipeline = pipeline
-                try await pipeline.startMicrophone { event in self.liveText = event.text }
+                try await pipeline.startMicrophone { event in
+                    guard self.liveText != event.text else { return }
+                    self.liveText = event.text
+                }
                 guard !Task.isCancelled else { return }
                 state = .listening
             } catch {
@@ -86,7 +89,7 @@ final class DictationSession {
                 return
             }
 
-            let text = await TextPolish.run(expand(raw), options: polish, localeIdentifier: localeIdentifier)
+            let text = await TextPolish.run(SpokenCommands.apply(expand(raw)), options: polish, localeIdentifier: localeIdentifier)
             history.insert(Dictation(text: text), at: 0)
             guard AXIsProcessTrusted(), target != nil else {
                 onFinish?(text, true)

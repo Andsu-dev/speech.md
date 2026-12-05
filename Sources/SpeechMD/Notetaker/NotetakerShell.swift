@@ -15,6 +15,8 @@ struct NotetakerShell: View {
     @State private var meetings: [Meeting] = []
     @State private var meetingStartedAt: Date?
     @State private var elapsed: TimeInterval = 0
+    @State private var meetingDetector = MeetingDetector()
+    @State private var isDetectedMeeting = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -47,7 +49,13 @@ struct NotetakerShell: View {
             }
             island.onActivate = toggleDictation
             island.staysVisible = islandStaysVisible
+            island.onRecordMeeting = startDetectedMeeting
+            island.onDismissMeeting = { island.dismissMeetingPrompt() }
+            meetingDetector.onCallStarted = callStarted
+            meetingDetector.onCallEnded = callEnded
+            applyMeetingDetection(settings.meetingDetection)
         }
+        .onChange(of: settings.meetingDetection) { _, mode in applyMeetingDetection(mode) }
         .onChange(of: islandStaysVisible) { _, stays in island.staysVisible = stays }
         .onChange(of: settings.hotkey) { _, _ in registerHotkey() }
         .onChange(of: HotkeyCapture.shared.isCapturing) { _, isCapturing in
@@ -101,6 +109,14 @@ struct NotetakerShell: View {
 
     private func dictationFinished(text: String, needsCopy: Bool) {
         island.isProcessing = false
+        if !text.isEmpty {
+            snippets.recordDictation(text)
+            if !needsCopy {
+                Task {
+                    await CorrectionWatcher.watch(pasted: text) { snippets.recordCorrection(wrong: $0, right: $1) }
+                }
+            }
+        }
         if needsCopy {
             island.showResult(text)
             feedback(.warning)
@@ -161,20 +177,53 @@ struct NotetakerShell: View {
         )
         meetingStartedAt = Date()
         elapsed = 0
+        isDetectedMeeting = false
         island.isSessionActive = true
         island.isVisible = settings.showIsland
     }
 
     private func finishMeeting() {
         let startedAt = meetingStartedAt ?? Date()
+        model.stop()
         let you = model.you.text.trimmingCharacters(in: .whitespacesAndNewlines)
         let others = model.others.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        model.stop()
         island.isSessionActive = false
         island.hide()
         meetingStartedAt = nil
         elapsed = 0
         guard !you.isEmpty || !others.isEmpty else { return }
         meetings.insert(Meeting(startedAt: startedAt, duration: Date().timeIntervalSince(startedAt), you: you, others: others), at: 0)
+    }
+
+    private func applyMeetingDetection(_ mode: MeetingDetectionMode) {
+        guard mode != .off else {
+            meetingDetector.stop()
+            island.dismissMeetingPrompt()
+            return
+        }
+        meetingDetector.start()
+    }
+
+    private func callStarted(_ call: DetectedCall) {
+        guard !model.phase.isRunning, !dictation.isRunning else { return }
+        switch settings.meetingDetection {
+        case .off: break
+        case .notify: island.showMeetingPrompt(call)
+        case .autoRecord: startDetectedMeeting()
+        }
+    }
+
+    private func callEnded() {
+        island.dismissMeetingPrompt()
+        guard isDetectedMeeting, model.phase.isRunning else { return }
+        finishMeeting()
+        isDetectedMeeting = false
+    }
+
+    private func startDetectedMeeting() {
+        island.meetingPrompt = nil
+        guard !model.phase.isRunning, !dictation.isRunning else { return }
+        toggleMeeting()
+        isDetectedMeeting = true
     }
 }

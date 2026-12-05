@@ -7,6 +7,8 @@ final class IslandController {
     private static let resultSeconds = 15
 
     var onActivate: (() -> Void)?
+    var onRecordMeeting: (() -> Void)?
+    var onDismissMeeting: (() -> Void)?
     var isVisible = false { didSet { if isVisible != oldValue { render() } } }
     var isProcessing = false { didSet { if isProcessing != oldValue { render() } } }
 
@@ -50,6 +52,8 @@ final class IslandController {
         }
     }
 
+    var meetingPrompt: DetectedCall? { didSet { if meetingPrompt != oldValue { render() } } }
+
     private var isClosing = false { didSet { if isClosing != oldValue { render() } } }
     private var elapsed: TimeInterval = 0 { didSet { render() } }
     private var placement = IslandPlacement(rawValue: UserDefaults.standard.string(forKey: "islandPlacement") ?? "") ?? .notch {
@@ -92,6 +96,18 @@ final class IslandController {
         isVisible = true
         resultDismissal?.cancel()
         resultDismissal = after(.seconds(Self.resultSeconds)) { $0.dismissResult() }
+    }
+
+    func showMeetingPrompt(_ call: DetectedCall) {
+        warning = nil
+        meetingPrompt = call
+        isVisible = true
+    }
+
+    func dismissMeetingPrompt() {
+        guard meetingPrompt != nil else { return }
+        meetingPrompt = nil
+        if !isSessionActive, result == nil { isVisible = staysVisible }
     }
 
     private func dismissResult() {
@@ -158,7 +174,10 @@ final class IslandController {
             },
             onActivate: { [weak self] in self?.onActivate?() },
             onDragChange: { [weak self] in self?.dragChanged() },
-            onDragEnd: { [weak self] moved in self?.dragEnded(moved: moved) }
+            onDragEnd: { [weak self] moved in self?.dragEnded(moved: moved) },
+            meetingPrompt: meetingPrompt,
+            onRecordMeeting: { [weak self] in self?.onRecordMeeting?() },
+            onDismissMeeting: { [weak self] in self?.onDismissMeeting?() }
         )
 
         if let hostingView {
@@ -180,7 +199,7 @@ final class IslandController {
     }
 
     private func isVertical(_ placement: IslandPlacement) -> Bool {
-        (placement == .left || placement == .right) && warning == nil && result == nil
+        (placement == .left || placement == .right) && warning == nil && result == nil && meetingPrompt == nil
     }
 
     private func contentSize(for placement: IslandPlacement) -> NSSize {
@@ -188,7 +207,8 @@ final class IslandController {
             return NSSize(width: DynamicIslandView.height + 24, height: DynamicIslandView.verticalHeight + 24)
         }
         let pillWidth = notchWidth + DynamicIslandView.earWidth + DynamicIslandView.warningEarWidth + 24
-        let bubbleHeight = result.map { DynamicIslandView.resultHeight(for: $0, notchWidth: notchWidth) } ?? 0
+        let bubbleHeight = result.map { DynamicIslandView.resultHeight(for: $0, notchWidth: notchWidth) }
+            ?? (meetingPrompt == nil ? 0 : DynamicIslandView.meetingPromptHeight)
         return NSSize(
             width: max(pillWidth, DynamicIslandView.resultWidth(notchWidth: notchWidth) + 24),
             height: DynamicIslandView.height + 24 + bubbleHeight

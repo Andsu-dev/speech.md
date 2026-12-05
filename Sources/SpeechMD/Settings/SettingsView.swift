@@ -146,6 +146,9 @@ struct SettingsView: View {
         case .capture:
             DividedCard {
                 toggle(t("Áudio dos outros participantes", "Other participants' audio"), $settings.captureSystemAudio)
+                SettingsRow(title: t("Detectar reuniões", "Detect meetings")) {
+                    SettingsPicker(selection: $settings.meetingDetection, options: MeetingDetectionMode.allCases.map { ($0, $0.label) })
+                }
                 IslandPicker(selection: islandStyle)
             }
         case .permissions:

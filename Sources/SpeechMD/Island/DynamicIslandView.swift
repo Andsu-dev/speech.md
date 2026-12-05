@@ -16,11 +16,15 @@ struct DynamicIslandView: View {
     var onActivate: (() -> Void)?
     var onDragChange: (() -> Void)?
     var onDragEnd: ((Bool) -> Void)?
+    var meetingPrompt: DetectedCall?
+    var onRecordMeeting: (() -> Void)?
+    var onDismissMeeting: (() -> Void)?
 
     static let earWidth: CGFloat = 46
     static let warningEarWidth: CGFloat = 150
     static let height: CGFloat = 34
     static let verticalHeight: CGFloat = 140
+    static let meetingPromptHeight: CGFloat = 82
     private static let resultFontSize: CGFloat = 12.5
     private static let resultInset: CGFloat = 13
 
@@ -51,9 +55,9 @@ struct DynamicIslandView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if placement == .bottom, let result { resultBubble(result) }
+            if placement == .bottom { bubble }
             pill
-            if placement != .bottom, let result { resultBubble(result) }
+            if placement != .bottom { bubble }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edgeAlignment)
     }
@@ -198,6 +202,72 @@ struct DynamicIslandView: View {
         .animation(.spring(response: 0.3, dampingFraction: 0.84), value: isClosing)
     }
 
+    @ViewBuilder
+    private var bubble: some View {
+        if let result {
+            resultBubble(result)
+        } else if let meetingPrompt {
+            meetingPromptBubble(meetingPrompt)
+        }
+    }
+
+    private func meetingPromptBubble(_ call: DetectedCall) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 7) {
+                Image(systemName: "video.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.85))
+                Text(t("Reunião detectada", "Meeting detected"))
+                    .font(.system(size: Self.resultFontSize, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.92))
+                if let appName = call.appName {
+                    Text("· \(appName)")
+                        .font(.system(size: Self.resultFontSize))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+            }
+            .lineLimit(1)
+
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
+                Button { onDismissMeeting?() } label: {
+                    Text(t("Ignorar", "Dismiss"))
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 5)
+                        .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .onHover { isOverButton = $0 }
+
+                Button { onRecordMeeting?() } label: {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(.red)
+                            .frame(width: 7, height: 7)
+                        Text(t("Gravar", "Record"))
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    }
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 5)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .onHover { isOverButton = $0 }
+            }
+        }
+        .padding(Self.resultInset)
+        .frame(width: Self.resultWidth(notchWidth: notchWidth), height: Self.meetingPromptHeight, alignment: .topLeading)
+        .background(.black, in: bubbleShape)
+        .onContinuousHover(perform: updateCursor)
+        .opacity(isShown ? 1 : 0)
+        .scaleEffect(isShown ? 1 : 0.94, anchor: .top)
+        .blur(radius: isShown ? 0 : 6)
+        .animation(.spring(response: 0.3, dampingFraction: 0.84), value: isClosing)
+    }
+
     private var isShown: Bool { isOpen && !isClosing }
 
     @ViewBuilder
@@ -248,7 +318,7 @@ struct DynamicIslandView: View {
         case .left: corners.leading = 0
         case .right: corners.trailing = 0
         }
-        if result != nil {
+        if result != nil || meetingPrompt != nil {
             if placement == .bottom { corners.top = 0 } else { corners.bottom = 0 }
         }
         return UnevenRoundedRectangle(

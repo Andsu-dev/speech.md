@@ -56,6 +56,9 @@ final class AppSettings {
     var polishTerms: Bool { didSet { defaults.set(polishTerms, forKey: "polishTerms") } }
     var soundFeedback: Bool { didSet { defaults.set(soundFeedback, forKey: "soundFeedback") } }
     var hapticFeedback: Bool { didSet { defaults.set(hapticFeedback, forKey: "hapticFeedback") } }
+    var meetingDetection: MeetingDetectionMode {
+        didSet { defaults.set(meetingDetection.rawValue, forKey: "meetingDetection") }
+    }
     var hideFromDockWhenClosed: Bool {
         didSet {
             defaults.set(hideFromDockWhenClosed, forKey: "hideFromDockWhenClosed")
@@ -89,6 +92,7 @@ final class AppSettings {
         hapticFeedback = bool("hapticFeedback", true)
         hideFromDockWhenClosed = bool("hideFromDockWhenClosed", true)
         alwaysHideFromDock = bool("alwaysHideFromDock", false)
+        meetingDetection = defaults.string(forKey: "meetingDetection").flatMap(MeetingDetectionMode.init(rawValue:)) ?? .notify
         Language.isEnglish = localeIdentifier.hasPrefix("en")
         appearance.apply()
     }
